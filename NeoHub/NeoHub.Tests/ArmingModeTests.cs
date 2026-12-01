@@ -20,11 +20,12 @@ public class ArmingModeTests
     }
 
     [Fact]
-    public void NoEntryDelay_AppliesToHomeAndNight_ButNotAway()
+    public void NoEntryDelay_ArmsHomeAndNightTheSameWay_ButNotAway()
     {
         Assert.Equal(ArmingMode.AwayArm, For(new ArmAwayMessage { SessionId = Session, PartitionNumber = 1 }, true));
         Assert.Equal(ArmingMode.StayArmWithNoEntryDelay, For(new ArmHomeMessage { SessionId = Session, PartitionNumber = 1 }, true));
-        Assert.Equal(ArmingMode.NightArmWithNoEntryDelay, For(new ArmNightMessage { SessionId = Session, PartitionNumber = 1 }, true));
+        // The panel rejects NightArmWithNoEntryDelay (InvalidProgrammingType); Stay without entry delay is its Night.
+        Assert.Equal(ArmingMode.StayArmWithNoEntryDelay, For(new ArmNightMessage { SessionId = Session, PartitionNumber = 1 }, true));
     }
 
     [Fact]
