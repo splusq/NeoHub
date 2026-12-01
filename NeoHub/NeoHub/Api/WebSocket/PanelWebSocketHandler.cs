@@ -45,16 +45,16 @@ namespace NeoHub.Api.WebSocket
         }
 
         /// <summary>
-        /// The panel arming mode for an arm request. With <paramref name="noEntryDelay"/>, Home and
-        /// Night both send StayArmWithNoEntryDelay (Delay zones alarm at once); Away always keeps
-        /// its entry delay. A Neo rejects NightArmWithNoEntryDelay over ITv2 (InvalidProgrammingType)
-        /// and reports a Stay arm with no entry delay as Night, so that one mode serves both.
+        /// The panel arming mode for an arm request. With <paramref name="nightNoEntryDelay"/>, Night
+        /// sends StayArmWithNoEntryDelay, which a Neo turns into Night with no entry delay (it rejects
+        /// NightArmWithNoEntryDelay over ITv2). Home is always a plain Stay arm and Away a plain Away
+        /// arm, both with their entry delay.
         /// </summary>
-        public static ArmingMode ArmingModeFor(ArmCommandMessage command, bool noEntryDelay) => command switch
+        public static ArmingMode ArmingModeFor(ArmCommandMessage command, bool nightNoEntryDelay) => command switch
         {
             ArmAwayMessage => ArmingMode.AwayArm,
-            ArmHomeMessage => noEntryDelay ? ArmingMode.StayArmWithNoEntryDelay : ArmingMode.StayArm,
-            ArmNightMessage => noEntryDelay ? ArmingMode.StayArmWithNoEntryDelay : ArmingMode.NightArm,
+            ArmHomeMessage => ArmingMode.StayArm,
+            ArmNightMessage => nightNoEntryDelay ? ArmingMode.StayArmWithNoEntryDelay : ArmingMode.NightArm,
             _ => throw new ArgumentException($"Not an arm request: {command.GetType().Name}", nameof(command)),
         };
 
@@ -175,7 +175,7 @@ namespace NeoHub.Api.WebSocket
 
                     case ArmAwayMessage or ArmHomeMessage or ArmNightMessage:
                         var arm = (ArmCommandMessage)message;
-                        await ArmAsync(client, arm, ArmingModeFor(arm, _settings?.CurrentValue.HomeAndNightNoEntryDelay ?? false));
+                        await ArmAsync(client, arm, ArmingModeFor(arm, _settings?.CurrentValue.NightNoEntryDelay ?? false));
                         break;
 
                     case DisarmMessage disarm:

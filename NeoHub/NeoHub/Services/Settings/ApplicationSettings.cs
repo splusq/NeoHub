@@ -24,15 +24,16 @@ namespace NeoHub.Services.Settings
         public int ListenPort { get; set; } = ConnectionSettings.DefaultListenPort;
 
         /// <summary>
-        /// Arm Home (Stay) and Night from Home Assistant / Homebridge with no entry delay, as the
-        /// keypad's [*][9] does: Delay zones then alarm at once. Both send StayArmWithNoEntryDelay
-        /// (the panel rejects NightArmWithNoEntryDelay and reports this one as Night). Away keeps its entry delay.
+        /// Arm Night from Home Assistant / Homebridge with no entry delay, as the keypad's [*][9]
+        /// does, so Delay zones alarm at once. Sends StayArmWithNoEntryDelay: a Neo rejects
+        /// NightArmWithNoEntryDelay over ITv2, and turns a Stay arm with no entry delay into Night
+        /// itself ("armed for night"). Home (plain Stay) and Away keep their entry delay.
         /// </summary>
         [Display(
-            Name = "Home and Night without entry delay",
-            Description = "Arm Home and Night from Home Assistant or Homebridge with no entry delay, so Delay zones alarm at once. Both send the panel's Stay-without-entry-delay arm, which the panel reports as Night. Away keeps its entry delay.",
+            Name = "Night without entry delay",
+            Description = "Arm Night from Home Assistant or Homebridge with no entry delay, so Delay zones alarm at once. Sends the panel's Stay-without-entry-delay arm, which the panel turns into Night. Home and Away keep their entry delay.",
             GroupName = "Arming",
             Order = 20)]
-        public bool HomeAndNightNoEntryDelay { get; set; }
+        public bool NightNoEntryDelay { get; set; }
     }
 }
