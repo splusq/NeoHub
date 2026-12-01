@@ -46,13 +46,15 @@ namespace NeoHub.Api.WebSocket
 
         /// <summary>
         /// The panel arming mode for an arm request. With <paramref name="noEntryDelay"/>, Home and
-        /// Night arm without entry delay (Delay zones alarm at once); Away always keeps it.
+        /// Night both send StayArmWithNoEntryDelay (Delay zones alarm at once); Away always keeps
+        /// its entry delay. A Neo rejects NightArmWithNoEntryDelay over ITv2 (InvalidProgrammingType)
+        /// and reports a Stay arm with no entry delay as Night, so that one mode serves both.
         /// </summary>
         public static ArmingMode ArmingModeFor(ArmCommandMessage command, bool noEntryDelay) => command switch
         {
             ArmAwayMessage => ArmingMode.AwayArm,
             ArmHomeMessage => noEntryDelay ? ArmingMode.StayArmWithNoEntryDelay : ArmingMode.StayArm,
-            ArmNightMessage => noEntryDelay ? ArmingMode.NightArmWithNoEntryDelay : ArmingMode.NightArm,
+            ArmNightMessage => noEntryDelay ? ArmingMode.StayArmWithNoEntryDelay : ArmingMode.NightArm,
             _ => throw new ArgumentException($"Not an arm request: {command.GetType().Name}", nameof(command)),
         };
 

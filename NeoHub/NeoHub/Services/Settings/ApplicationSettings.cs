@@ -25,11 +25,12 @@ namespace NeoHub.Services.Settings
 
         /// <summary>
         /// Arm Home (Stay) and Night from Home Assistant / Homebridge with no entry delay, as the
-        /// keypad's [*][9] does: Delay zones then alarm at once. Away keeps its entry delay.
+        /// keypad's [*][9] does: Delay zones then alarm at once. Both send StayArmWithNoEntryDelay
+        /// (the panel rejects NightArmWithNoEntryDelay and reports this one as Night). Away keeps its entry delay.
         /// </summary>
         [Display(
             Name = "Home and Night without entry delay",
-            Description = "Arm Home and Night from Home Assistant or Homebridge with no entry delay, so Delay zones alarm at once. Away keeps its entry delay.",
+            Description = "Arm Home and Night from Home Assistant or Homebridge with no entry delay, so Delay zones alarm at once. Both send the panel's Stay-without-entry-delay arm, which the panel reports as Night. Away keeps its entry delay.",
             GroupName = "Arming",
             Order = 20)]
         public bool HomeAndNightNoEntryDelay { get; set; }
