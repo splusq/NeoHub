@@ -23,6 +23,8 @@ public static class MessageCatalog
                 pair.Command,
                 pair.MessageType,
                 pair.Command.ToString().Replace('_', ' ')))
+            // Not registered for any one command: it sends whichever command it is given.
+            .Append(new MessageTypeInfo(ITv2Command.Unknown, typeof(RawCommand), "Raw Command"))
             .OrderBy(m => m.DisplayName)
             .ToList();
     }
