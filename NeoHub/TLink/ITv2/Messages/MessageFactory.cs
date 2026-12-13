@@ -105,7 +105,7 @@ namespace DSC.TLink.ITv2.Messages
 
             var messageType = message.GetType();
 
-            if (!_typeLookup.TryGetValue(messageType, out ITv2Command command))
+            if (!TryGetCommand(message, out ITv2Command command))
             {
                 throw new InvalidOperationException(
                     $"No command registered for message type '{messageType.FullName}'. " +
@@ -147,7 +147,7 @@ namespace DSC.TLink.ITv2.Messages
             if (message == null) throw new ArgumentNullException(nameof(message));
             var messageType = message.GetType();
 
-            if (_typeLookup.TryGetValue(messageType, out var command))
+            if (TryGetCommand(message, out var command))
             {
                 return command;
             }
@@ -155,6 +155,20 @@ namespace DSC.TLink.ITv2.Messages
             throw new InvalidOperationException(
                 $"No command registered for message type '{messageType.FullName}'. " +
                 $"Ensure the message type is decorated with ITv2CommandAttribute.");
+        }
+
+        /// <summary>
+        /// The command a message is sent as: its type's registered command, or, for a
+        /// <see cref="RawCommand"/>, the command it carries.
+        /// </summary>
+        private static bool TryGetCommand(IMessageData message, out ITv2Command command)
+        {
+            if (message is RawCommand raw)
+            {
+                command = raw.Command;
+                return true;
+            }
+            return _typeLookup.TryGetValue(message.GetType(), out command);
         }
 
         internal static IEnumerable<(ITv2Command Command, Type MessageType)> GetRegisteredTypes()
