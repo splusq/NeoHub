@@ -57,7 +57,8 @@ namespace NeoHub.Api.WebSocket
                 Open = z.Zone.IsOpen,
                 Bypassed = z.Zone.IsBypassed
             }),
-            SessionsChanged or ConfigurationCompleted or Resynchronize => new Broadcast.FullState(),
+            // A removed zone has no update message: clients get the full state, without it.
+            SessionsChanged or ConfigurationCompleted or ZoneRemoved or Resynchronize => new Broadcast.FullState(),
             _ => new Broadcast.Nothing(),
         };
 

@@ -3,6 +3,8 @@ using DSC.TLink.ITv2.Enumerations;
 using DSC.TLink.ITv2.Messages;
 using NeoHub.Domain;
 using NeoHub.Services.Models;
+using NeoHub.Services.PanelConfiguration;
+using NeoHub.Services.PanelConfiguration.Sections;
 
 namespace NeoHub.Tests;
 
@@ -250,5 +252,57 @@ public class PanelReducerTests
 
         Assert.Equal(Summary(a), Summary(b));
         Assert.Equal(a.LastUpdated, b.LastUpdated);
+    }
+
+    // ── Null zones ──
+
+    /// <summary>A configuration whose zones 1..n have these definitions (the rest are null zones).</summary>
+    private static PanelConfigurationState Config(params ZoneDefinition[] definitions)
+    {
+        var config = new PanelConfigurationState(new PanelCapabilities
+        {
+            MaxZones = 32, MaxPartitions = 4, MaxUsers = 8, MaxFOBs = 0, MaxProxTags = 0, MaxOutputs = 0,
+        });
+        for (int i = 0; i < 32; i++)
+            config.ZoneDefinitions.ImportItem(i + 1, [(byte)(i < definitions.Length ? definitions[i] : ZoneDefinition.NullZone)]);
+        return config;
+    }
+
+    [Fact]
+    public void ZoneChangedToNullZone_LosesItsState()
+    {
+        var before = Run(new SessionStarted(Panel, A, T),
+            new ConfigurationReplaced(Panel, Config(ZoneDefinition.Delay1, ZoneDefinition.Delay2)),
+            Msg(Zone(1, false)), Msg(Zone(2, false)));
+        Assert.Contains((byte)2, before.Sessions[Panel].Zones.Keys);
+
+        var (after, changes) = PanelReducer.Apply(before,
+            new ConfigurationReplaced(Panel, Config(ZoneDefinition.Delay1, ZoneDefinition.NullZone)));
+
+        Assert.Equal(new byte[] { 1 }, after.Sessions[Panel].Zones.Keys.ToArray());
+        Assert.Contains(changes, c => c is ZoneRemoved { ZoneNumber: 2 });
+    }
+
+    [Fact]
+    public void NullZone_IgnoresLiveStatusAndBypass()
+    {
+        var state = Run(new SessionStarted(Panel, A, T),
+            new ConfigurationReplaced(Panel, Config(ZoneDefinition.Delay1)),
+            Msg(Zone(2, true)),
+            Msg(new SingleZoneBypassStatus { ZoneNumber = 2, BypassStatus = BypassStatusEnum.Bypassed }));
+
+        Assert.DoesNotContain((byte)2, state.Sessions[Panel].Zones.Keys);
+    }
+
+    /// <summary>A failed definitions read leaves every zone 0 (null zone): that must not wipe the zones.</summary>
+    [Fact]
+    public void ConfigurationWithNoZoneInUse_KeepsZones()
+    {
+        var state = Run(new SessionStarted(Panel, A, T),
+            Msg(Zone(1, true)),
+            new ConfigurationReplaced(Panel, Config()),
+            Msg(Zone(2, true)));
+
+        Assert.Equal(new byte[] { 1, 2 }, state.Sessions[Panel].Zones.Keys.OrderBy(k => k).ToArray());
     }
 }
