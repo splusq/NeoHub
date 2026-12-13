@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using DSC.TLink.ITv2.Enumerations;
 using DSC.TLink.ITv2.Messages;
 using NeoHub.Services.Models;
+using NeoHub.Services.PanelConfiguration;
+using NeoHub.Services.PanelConfiguration.Sections;
 
 namespace NeoHub.Domain
 {
@@ -90,7 +92,7 @@ namespace NeoHub.Domain
                     return Changed(s with { MaxZones = c.MaxZones, MaxPartitions = c.MaxPartitions, MaxUsers = c.MaxUsers }, changes);
 
                 case ConfigurationReplaced c:
-                    return Changed(s with { Configuration = c.Configuration }, changes);
+                    return Changed(WithoutNullZones(s with { Configuration = c.Configuration }, changes), changes);
 
                 case UserListUpdated u:
                     return Changed(s with { UserList = u.Update(s.UserList) }, changes);
@@ -189,6 +191,8 @@ namespace NeoHub.Domain
 
                 case NotificationLifestyleZoneStatus msg:
                 {
+                    if (IsNullZone(s.Configuration, msg.ZoneNumber))
+                        return s;   // not in use: don't bring its state back
                     var z = Zone(s, msg.ZoneNumber);
                     z = z with
                     {
@@ -203,6 +207,8 @@ namespace NeoHub.Domain
 
                 case SingleZoneBypassStatus msg:
                 {
+                    if (IsNullZone(s.Configuration, msg.ZoneNumber))
+                        return s;
                     var z = Zone(s, msg.ZoneNumber) with
                     {
                         IsBypassed = msg.BypassStatus == BypassStatusEnum.Bypassed,
@@ -341,6 +347,37 @@ namespace NeoHub.Domain
                 s = Put(s, z, at, changes, touchSession: false);
             }
             return s;
+        }
+
+        // ── Null zones ──
+
+        /// <summary>
+        /// Drops the state of every zone the configuration marks as a null zone. Without this, a
+        /// zone changed to Null Zone kept its last status (and stayed on the Home page) until
+        /// NeoHub restarted, because state is only ever added for zones that are in use.
+        /// </summary>
+        private static SessionState WithoutNullZones(SessionState s, ImmutableArray<PanelChange>.Builder changes)
+        {
+            foreach (var number in s.Zones.Keys.Where(n => IsNullZone(s.Configuration, n)).OrderBy(n => n).ToList())
+            {
+                s = s with { Zones = s.Zones.Remove(number) };
+                changes.Add(new ZoneRemoved(s.SessionId, number));
+            }
+            return s;
+        }
+
+        /// <summary>
+        /// Whether the configuration marks the zone as a null zone (not in use). A configuration
+        /// with no zone in use at all is treated as not read: a failed read of the zone
+        /// definitions leaves every zone 0, which is <see cref="ZoneDefinition.NullZone"/>.
+        /// </summary>
+        private static bool IsNullZone(PanelConfigurationState? config, byte zone)
+        {
+            var definitions = config?.ZoneDefinitions.Values;
+            if (definitions is null || zone == 0 || zone > definitions.Count)
+                return false;
+            return definitions[zone - 1] == ZoneDefinition.NullZone
+                && definitions.Any(d => d != ZoneDefinition.NullZone);
         }
 
         // ── Helpers ──

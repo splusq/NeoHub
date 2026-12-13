@@ -90,6 +90,8 @@ namespace NeoHub.Domain
     public sealed record SessionRemoved(string SessionId) : PanelChange(SessionId);
     public sealed record PartitionChanged(string SessionId, PartitionState Partition) : PanelChange(SessionId);
     public sealed record ZoneChanged(string SessionId, ZoneState Zone) : PanelChange(SessionId);
+    /// <summary>The zone is no longer in use (set to Null Zone): its state is gone.</summary>
+    public sealed record ZoneRemoved(string SessionId, byte ZoneNumber) : PanelChange(SessionId);
     public sealed record ConfigurationCompleted(string SessionId) : PanelChange(SessionId);
     public sealed record SessionsChanged() : PanelChange("");
     /// <summary>The subscriber missed changes; re-read everything from the snapshot.</summary>

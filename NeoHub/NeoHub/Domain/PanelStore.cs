@@ -177,6 +177,9 @@ namespace NeoHub.Domain
                     _logger.LogDebug("State: partition {Partition} {Status} ready={Ready} exitDelay={ExitDelay}",
                         p.PartitionNumber, p.Status, p.IsReady, p.ExitDelayActive);
                     break;
+                case ZoneRemoved removed:
+                    _logger.LogDebug("State: zone {Zone} removed (null zone)", removed.ZoneNumber);
+                    break;
                 case ZoneChanged { Zone: var z }:
                     _logger.LogDebug("State: zone {Zone} {Open}{Bypassed}{Faulted}{Tampered}",
                         z.ZoneNumber, z.IsOpen ? "open" : "closed",
