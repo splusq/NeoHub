@@ -103,6 +103,9 @@ namespace NeoHub.Domain
                 case PartitionStatusRead read:
                     return PulledPartition(s, read, changes);
 
+                case AlarmStatusRead read:
+                    return AlarmStatus(s, read, version, changes);
+
                 case ZoneStatusRead read:
                     return PulledZones(s, read, changes);
 
@@ -178,19 +181,32 @@ namespace NeoHub.Domain
                 {
                     // Kept from the previous handler: a ready-status notification marks the
                     // partition disarmed. Open question whether the panel ever sends one while armed.
-                    var p = WithoutExitDelay(Partition(s, msg.PartitionNumber)) with
+                    // Not during an alarm or entry delay: an opening zone makes the partition "not
+                    // ready" without disarming it. The check finds out if it really is over.
+                    var current = Partition(s, msg.PartitionNumber);
+                    var alarm = IsAlarmOrEntryDelay(current.Status);
+                    if (alarm)
+                        changes.Add(new AlarmCheckNeeded(s.SessionId));
+                    var p = WithoutExitDelay(current) with
                     {
                         IsReady = msg.Status is NotificationPartitionReadyStatus.PartitionReadyStatusEnum.ReadyToArm
                                              or NotificationPartitionReadyStatus.PartitionReadyStatusEnum.ReadyToForceArm,
-                        Status = PartitionStatus.Disarmed,
+                        Status = alarm ? current.Status : PartitionStatus.Disarmed,
                         LastUpdated = at,
                         Version = version,
                     };
                     return Put(s, p, at, changes);
                 }
 
+                case IAlarmNotification:
+                    changes.Add(new AlarmCheckNeeded(s.SessionId));
+                    return s;
+
                 case NotificationLifestyleZoneStatus msg:
                 {
+                    // An instant zone alarms as it opens, and a delay zone starts the entry delay.
+                    if (msg.Status == NotificationLifestyleZoneStatus.LifeStyleZoneStatusCode.Open && s.Partitions.Values.Any(p => p.IsArmed || IsAlarmOrEntryDelay(p.Status)))
+                        changes.Add(new AlarmCheckNeeded(s.SessionId));
                     if (IsNullZone(s.Configuration, msg.ZoneNumber))
                         return s;   // not in use: don't bring its state back
                     var z = Zone(s, msg.ZoneNumber);
@@ -326,6 +342,22 @@ namespace NeoHub.Domain
                 : p with { ExitDelayActive = false, ExitDelayStartedAt = null };
             return Put(s, p, at, changes, touchSession: false);
         }
+
+        private static SessionState AlarmStatus(SessionState s, AlarmStatusRead read, long version, ImmutableArray<PanelChange>.Builder changes)
+        {
+            var r = read.Reading;
+            if (!s.Partitions.TryGetValue(r.Partition, out var existing) || existing.Version > read.RequestedAtVersion)
+                return s;   // unknown, or changed live after the request: the reading is older
+            if (existing.Status == r.Status || !(IsAlarmOrEntryDelay(existing.Status) || IsAlarmOrEntryDelay(r.Status)))
+                return s;
+
+            var at = read.At.UtcDateTime;
+            return Put(s, existing with { Status = r.Status, IsReady = r.IsReady, LastUpdated = at, Version = version },
+                at, changes, touchSession: false);
+        }
+
+        private static bool IsAlarmOrEntryDelay(PartitionStatus status)
+            => status is PartitionStatus.Triggered or PartitionStatus.Pending;
 
         private static SessionState PulledZones(SessionState s, ZoneStatusRead read, ImmutableArray<PanelChange>.Builder changes)
         {

@@ -33,10 +33,10 @@ namespace NeoHub.Services.Models
 
         /// <summary>
         /// The effective status, accounting for exit delay.
-        /// During exit delay, this returns Arming regardless of the stored Status.
+        /// During exit delay, this returns Arming regardless of the stored Status, except in alarm.
         /// </summary>
         public PartitionStatus EffectiveStatusAt(DateTime nowUtc) =>
-            ExitDelayActive && ExitDelayRemainingAt(nowUtc) is { } left && left > TimeSpan.Zero
+            Status != PartitionStatus.Triggered && ExitDelayActive && ExitDelayRemainingAt(nowUtc) is { } left && left > TimeSpan.Zero
                 ? PartitionStatus.Arming
                 : Status;
 

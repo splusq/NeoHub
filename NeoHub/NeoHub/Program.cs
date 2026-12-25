@@ -69,9 +69,10 @@ namespace NeoHub
                 .AddInteractiveServerComponents();
 
             // Told about panels connecting/disconnecting, in this order: settings and the session
-            // list first, then the configuration pull (which runs in the background).
+            // list first, then the configuration pull and the alarm watch (which run in the background).
             builder.Services.AddSingleton<DSC.TLink.ITv2.Sessions.IPanelLifecycleObserver, NeoHub.Services.Handlers.SessionLifecycleHandler>();
             builder.Services.AddSingleton<DSC.TLink.ITv2.Sessions.IPanelLifecycleObserver, NeoHub.Services.Handlers.PanelConfigurationHandler>();
+            builder.Services.AddSingleton<DSC.TLink.ITv2.Sessions.IPanelLifecycleObserver, NeoHub.Services.Handlers.AlarmStatusMonitor>();
 
             // Application services
             builder.Services.AddSingleton<NeoHub.Domain.PanelStore>();
