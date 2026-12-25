@@ -48,6 +48,14 @@ namespace NeoHub.Domain
     public sealed record PartitionStatusRead(
         string SessionId, Guid? Connection, PartitionReading Reading, long RequestedAtVersion, DateTimeOffset At) : PanelEvent(SessionId, Connection);
 
+    /// <summary>
+    /// A partition's status read again while connected, to catch alarms and entry delays. Only
+    /// changes the status when an alarm or entry delay starts, changes or ends: arming and exit
+    /// delays have their own live notifications. Ignored if a live event is newer, as above.
+    /// </summary>
+    public sealed record AlarmStatusRead(
+        string SessionId, Guid? Connection, PartitionReading Reading, long RequestedAtVersion, DateTimeOffset At) : PanelEvent(SessionId, Connection);
+
     /// <summary>Zone statuses as read from the panel; each is ignored if the zone changed live since the request.</summary>
     public sealed record ZoneStatusRead(
         string SessionId, Guid? Connection, ImmutableArray<ZoneReading> Readings, long RequestedAtVersion, DateTimeOffset At) : PanelEvent(SessionId, Connection);
@@ -92,6 +100,8 @@ namespace NeoHub.Domain
     public sealed record ZoneChanged(string SessionId, ZoneState Zone) : PanelChange(SessionId);
     /// <summary>The zone is no longer in use (set to Null Zone): its state is gone.</summary>
     public sealed record ZoneRemoved(string SessionId, byte ZoneNumber) : PanelChange(SessionId);
+    /// <summary>The panel sent something that suggests an alarm or entry delay: read its partition status.</summary>
+    public sealed record AlarmCheckNeeded(string SessionId) : PanelChange(SessionId);
     public sealed record ConfigurationCompleted(string SessionId) : PanelChange(SessionId);
     public sealed record SessionsChanged() : PanelChange("");
     /// <summary>The subscriber missed changes; re-read everything from the snapshot.</summary>
